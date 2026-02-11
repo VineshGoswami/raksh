@@ -6,6 +6,7 @@ import { Server } from 'socket.io';
 import pool from './config/database.js';
 import dashboardRoutes from './routes/dashboard.js';
 import regionsRoutes from './routes/regions.js';
+import alertRoutes from './routes/alertRoutes.js';
 import { startRealtimeDataStream } from './services/csvIngestionService.js';
 
 dotenv.config();
@@ -33,6 +34,7 @@ app.get('/health', (req, res) => {
 // API Routes
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/regions', regionsRoutes);
+app.use('/api/alerts', alertRoutes);
 
 // WebSocket connection handling
 io.on('connection', (socket) => {
@@ -69,7 +71,7 @@ httpServer.listen(PORT, () => {
     console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}\n`);
 
     // Start Real-time Data Stream (CSV Based)
-    startRealtimeDataStream();
+    startRealtimeDataStream(io);
 });
 
 // Graceful shutdown

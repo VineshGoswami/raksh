@@ -88,6 +88,7 @@ export interface RainfallIntensityResponse {
     anomaly: boolean;
     trend: Array<{ time: string; value: string }>;
     sensors?: Array<{ id: string; location: string; value: string; status: string; battery: string }>; // Added sensors
+    stormCells?: Array<{ id: string; lat: number; lon: number; intensity: number; radius: number }>; // Added storm cells
     increase: string;
     timestamp: string;
 }
@@ -114,6 +115,7 @@ export interface RiskPrediction {
         description: string;
     }>;
     timestamp: string;
+    explanation?: string;
 }
 
 export interface VulnerabilityRanking {
@@ -125,23 +127,21 @@ export interface VulnerabilityRanking {
 }
 
 export interface VulnerabilityRankingsResponse {
-    rankings: VulnerabilityRanking[];
-    timestamp: string;
+    rankings: any[];
+    lastUpdated: string;
 }
 
 export interface EvacuationRouteRequest {
-    userLocation: [number, number]; // [lat, lon]
+    userLocation: [number, number];
 }
 
 export interface EvacuationRouteResponse {
-    route: Array<[number, number]>;
-    safeZones: Array<{
-        name: string;
-        location: [number, number];
-        distance: number;
-    }>;
+    safeZones: any[];
+    route: [number, number][]; // Array of [lat, lon]
     distance: number;
     estimatedTime: number;
+    destination: string;
+    googleMapsLink?: string;
     timestamp: string;
 }
 

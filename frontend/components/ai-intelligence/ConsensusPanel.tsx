@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { AlertTriangle, Radio, CheckCircle2 } from 'lucide-react';
+import { BroadcastModal } from './BroadcastModal';
 
 interface ConsensusPanelProps {
     consensus?: {
@@ -12,9 +13,11 @@ interface ConsensusPanelProps {
         alert_level: number;
         action: string;
     };
+    rainfall?: number;
+    safeRouteLink?: string;
 }
 
-export function ConsensusPanel({ consensus }: ConsensusPanelProps) {
+export function ConsensusPanel({ consensus, rainfall = 0, safeRouteLink }: ConsensusPanelProps) {
     const [broadcasting, setBroadcasting] = useState(false);
     const [broadcastSuccess, setBroadcastSuccess] = useState(false);
 
@@ -30,34 +33,19 @@ export function ConsensusPanel({ consensus }: ConsensusPanelProps) {
     const bgColor = isCritical ? "bg-red-500/10" : "bg-yellow-500/10";
     const alertText = isCritical ? "CRITICAL ALERT" : "WARNING";
 
-    const handleBroadcast = async () => {
-        setBroadcasting(true);
-        try {
-            // Log to backend for system record
-            const res = await fetch('http://localhost:5000/api/dashboard/broadcast-alert', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    level: 'CRITICAL',
-                    message: 'Flash Flood Warning for Sector 7. Evacuate immediately.'
-                })
-            });
+    const [isBroadcastModalOpen, setIsBroadcastModalOpen] = useState(false);
+    const [autoTriggerFired, setAutoTriggerFired] = useState(false);
 
-            // Open WhatsApp with pre-filled message
-            const phoneNumber = '9805621354'; // Admin/Emergency Contact
-            const message = encodeURIComponent('🚨 *CRITICAL ALERT*: Flash Flood Warning for Sector 7. Immediate evacuation recommended. Trust Score: High.');
-            window.open(`https://wa.me/${phoneNumber}?text=${message}`, '_blank');
-
-            if (res.ok) {
-                setBroadcastSuccess(true);
-                // Reset after 3 seconds
-                setTimeout(() => setBroadcastSuccess(false), 3000);
-            }
-        } catch (error) {
-            console.error('Failed to broadcast alert', error);
-        } finally {
-            setBroadcasting(false);
+    // Auto-trigger when rainfall exceeds threshold (e.g., 18mm)
+    useEffect(() => {
+        if (rainfall > 18 && !autoTriggerFired && !isBroadcastModalOpen) {
+            setIsBroadcastModalOpen(true);
+            setAutoTriggerFired(true);
         }
+    }, [rainfall, autoTriggerFired, isBroadcastModalOpen]);
+
+    const handleBroadcast = () => {
+        setIsBroadcastModalOpen(true);
     };
 
     const [generatingReport, setGeneratingReport] = useState(false);
@@ -112,42 +100,6 @@ export function ConsensusPanel({ consensus }: ConsensusPanelProps) {
                             </div>
                         </div>
                     </div>
-                </div>
-
-                {/* AI Confidence & Alert Level */}
-                <div className="grid grid-cols-2 gap-4 mb-4">
-                    <div className="bg-navy-950/50 rounded-lg p-3">
-                        <p className="text-xs text-foreground/60 mb-1">AI Confidence</p>
-                        <p className="text-2xl font-bold text-foreground">{confidence}%</p>
-                    </div>
-                    <div className="bg-navy-950/50 rounded-lg p-3">
-                        <p className="text-xs text-foreground/60 mb-1">Alert Level</p>
-                        <p className={`text-2xl font-bold ${alertColor}`}>{alertText}</p>
-                    </div>
-                </div>
-
-                {/* Action Buttons */}
-                <div className="flex flex-col gap-3">
-                    <Button
-                        variant={broadcastSuccess ? "success" : "primary"}
-                        className="w-full transition-all duration-300"
-                        onClick={handleBroadcast}
-                        disabled={broadcasting}
-                    >
-                        {broadcasting ? (
-                            <span className="flex items-center gap-2">
-                                <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
-                                Broadcasting...
-                            </span>
-                        ) : broadcastSuccess ? (
-                            <span className="flex items-center gap-2">
-                                <CheckCircle2 className="w-5 h-5" />
-                                Alert Sent Successfully
-                            </span>
-                        ) : (
-                            "▶ Broadcast Alert"
-                        )}
-                    </Button>
 
                     <Button
                         variant="ghost"
@@ -159,6 +111,17 @@ export function ConsensusPanel({ consensus }: ConsensusPanelProps) {
                     </Button>
                 </div>
             </CardContent>
+
+            <BroadcastModal
+                isOpen={isBroadcastModalOpen}
+                onClose={() => setIsBroadcastModalOpen(false)}
+                alertLevel={`LEVEL ${alertLevel} - ${alertText}`}
+                defaultMessage={
+                    rainfall > 18
+                        ? `🚨 *AUTOMATED ALERT*: Critical Rainfall Detected (${rainfall}mm). Immediate Flood Warning for Low-lying areas.`
+                        : `🚨 *${alertText}*: ${action} recommended immediately. High confidence AI prediction.`
+                }
+            />
         </Card>
     );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { socket } from '@/lib/socket';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Header } from '@/components/layout/Header';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
@@ -35,14 +36,50 @@ export default function HazardDynamicsPage() {
     };
 
     useEffect(() => {
+        // Initial mock data to prevent empty state while waiting for socket
         setLocations(generateMockData());
         setLoading(false);
 
-        const interval = setInterval(() => {
-            setLocations(generateMockData());
-        }, 3000);
+        const handleRealtimeUpdate = (data: any) => {
+            // data format: { flood: {...}, landslide: {...} }
+            // flood: { district: "Tehri Garhwal", rainfall: 12.5, waterLevel: 345, riskScore: 45, ... }
+            // landslide: { city: "Tehri Garhwal", riskScore: 30, ... }
 
-        return () => clearInterval(interval);
+            setLocations(prevLocations => {
+                return prevLocations.map(loc => {
+                    let newMetrics = { ...loc.metrics };
+                    let updated = false;
+
+                    // Update if district matches
+                    if (data.flood && data.flood.district === loc.name) {
+                        newMetrics.floodDepth = data.flood.waterLevel;
+                        // Calculate confidence based on data quality (mock logic: higher risk = higher confidence)
+                        newMetrics.confidence = 90 + (data.flood.riskScore > 50 ? 5 : 0);
+                        updated = true;
+                    }
+
+                    if (data.landslide && (data.landslide.city === loc.name || data.landslide.city === loc.name + " City")) {
+                        newMetrics.landslideProb = data.landslide.riskScore;
+                        updated = true;
+                    }
+
+                    if (updated) {
+                        return {
+                            ...loc,
+                            metrics: newMetrics,
+                            config: getHazardSymbolConfig(newMetrics)
+                        };
+                    }
+                    return loc;
+                });
+            });
+        };
+
+        socket.on('dashboard:realtime_update', handleRealtimeUpdate);
+
+        return () => {
+            socket.off('dashboard:realtime_update', handleRealtimeUpdate);
+        };
     }, []);
 
     const SymbolIcon = ({ config }: { config: SymbolConfig }) => {
@@ -127,8 +164,8 @@ export default function HazardDynamicsPage() {
                     <CardContent>
                         <p className="text-sm text-indigo-200/60 font-mono italic">
                             &gt; Spatial symbols are being injected into the map layer based on real-time neural consensus.
-                            Confidence thresholds below 50% trigger dashed boundary markers. 
-                            Slope stability indices > 70% activate crack symbols.
+                            Confidence thresholds below 50% trigger dashed boundary markers.
+                            Slope stability indices  70% activate crack symbols.
                         </p>
                     </CardContent>
                 </Card>

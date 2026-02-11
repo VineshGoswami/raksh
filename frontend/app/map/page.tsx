@@ -141,11 +141,8 @@ export default function MapPage() {
                     <EvacuationRoutePanel
                         onCalculate={handleCalculateRoute}
                         isLoading={isRouting}
-                        routeInfo={routeData ? {
-                            distance: `${(routeData.distance / 1000).toFixed(1)} km`,
-                            time: `${Math.round(routeData.estimatedTime / 60)} mins`,
-                            destination: routeData.safeZones?.[0]?.name || 'Safe Zone Alpha'
-                        } : undefined}
+                        routeInfo={routeData}
+                        onReset={() => setRouteData(undefined)}
                     />
 
                     {/* Hydrology Sim Control - Only show if Grid Enabled */}

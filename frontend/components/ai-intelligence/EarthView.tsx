@@ -9,15 +9,20 @@ export function EarthView() {
         <Card className="h-[400px] relative overflow-hidden">
             <CardHeader>
                 <div className="flex items-center justify-between">
-                    <div>
-                        <CardTitle className="text-sm">Active Impact Zones</CardTitle>
-                        <p className="text-xs text-foreground/60 mt-1">
-                            Visualizing real-time telemetry from affected regions.
-                        </p>
+                    <div className="flex items-center gap-3">
+                        <div className="bg-blue-500/20 p-2 rounded-xl backdrop-blur-md">
+                            <Maximize2 className="w-4 h-4 text-blue-400" />
+                        </div>
+                        <div>
+                            <CardTitle className="text-lg font-bold tracking-tight">Neural Terrain Mapping</CardTitle>
+                            <p className="text-xs text-foreground/60">
+                                Visualizing real-time telemetry from affected regions.
+                            </p>
+                        </div>
                     </div>
-                    <Button variant="ghost" size="sm">
+                    <Button variant="outline" className="rounded-xl border-white/10 bg-white/5 hover:bg-white/10">
                         <Maximize2 className="w-4 h-4 mr-2" />
-                        Expand Map View
+                        Live Dynamic View
                     </Button>
                 </div>
             </CardHeader>

@@ -3,6 +3,8 @@ import pool from '../config/database.js';
 import riskService from '../services/riskService.js';
 import vulnerabilityService from '../services/vulnerabilityService.js';
 import routingService from '../services/routingService.js';
+import { toggleSimulationMode, getSimulationMode } from '../services/csvIngestionService.js';
+import weatherService from '../services/weatherService.js';
 
 const router = express.Router();
 const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:8000';
@@ -142,7 +144,23 @@ router.get('/high-risk-locations', async (req, res) => {
 // Rainfall Intensity endpoint
 router.get('/rainfall-intensity', async (req, res) => {
     try {
-        // Get current rainfall intensity
+        const isSimulationMode = getSimulationMode();
+
+        if (!isSimulationMode) {
+            const weather = await weatherService.getRealTimeRainfall();
+            if (weather) {
+                return res.json({
+                    current: weather.precipitation.toFixed(1),
+                    max: weather.precipitation.toFixed(1),
+                    status: weather.precipitation > 50 ? 'Heavy Rain' : weather.precipitation > 1 ? 'Moderate Rain' : 'Normal',
+                    source: 'Live Feed',
+                    isLive: true,
+                    timestamp: new Date().toISOString()
+                });
+            }
+        }
+
+        // Fallback or Simulation: Get current rainfall intensity from DB
         const currentQuery = `
       SELECT 
         AVG(intensity_mmhr) as avg_intensity,
@@ -659,6 +677,16 @@ router.get('/risk/snapshot', async (req, res) => {
             consensus: { confidence: 85, alert_level: 3, action: "Monitor" }
         });
     }
+});
+
+router.post('/simulation/toggle', (req, res) => {
+    const { enabled } = req.body;
+    const mode = toggleSimulationMode(enabled);
+    res.json({ success: true, isSimulationMode: mode });
+});
+
+router.get('/simulation/status', (req, res) => {
+    res.json({ isSimulationMode: getSimulationMode() });
 });
 
 export default router;

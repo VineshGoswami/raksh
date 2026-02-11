@@ -3,296 +3,225 @@
 import { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Header } from '@/components/layout/Header';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
+import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { MetricCard } from '@/components/dashboard/MetricCard';
-import { CloudRain, TrendingUp, AlertTriangle, Loader2, Activity } from 'lucide-react';
-import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { CloudRain, Map as MapIcon, Loader2 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { RainfallIntensityResponse, RainfallTrendData } from '@/types/api';
+import { socket } from '@/lib/socket';
+import { RainfallIntensityResponse } from '@/types/api';
+import RadarMap from '@/components/rainfall/RadarMap';
 
 export default function RainfallPage() {
-    const [intensity, setIntensity] = useState<RainfallIntensityResponse | null>(null);
-    const [trend, setTrend] = useState<RainfallTrendData[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [rainfallData, setRainfallData] = useState<RainfallIntensityResponse | null>(null);
+    const [isRadarActive, setIsRadarActive] = useState(false);
+    const [isSimulationMode, setIsSimulationMode] = useState(false);
+    const [stormCells, setStormCells] = useState<any[]>([]);
+    const [impactedVillages, setImpactedVillages] = useState<string[]>([]);
 
     useEffect(() => {
-        const fetchRainfallData = async () => {
+        const fetchData = async () => {
             try {
-                const [intensityData, trendData] = await Promise.all([
+                const [data, status] = await Promise.all([
                     api.getRainfallIntensity(),
-                    api.getRainfallTrend()
+                    fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/dashboard/simulation/status`).then(res => res.json())
                 ]);
-                setIntensity(intensityData);
-                setTrend(trendData.data);
-            } catch (error) {
-                console.error('Error fetching rainfall data:', error);
+                setRainfallData(data);
+                setIsSimulationMode(status.isSimulationMode);
+                if (data.stormCells) setStormCells(data.stormCells);
+            } catch (err) {
+                console.error("Failed to fetch rainfall data", err);
             } finally {
                 setIsLoading(false);
             }
         };
-        fetchRainfallData();
+
+        fetchData();
+
+        // Socket for real-time updates
+        socket.on('dashboard:rainfall', (data: Partial<RainfallIntensityResponse> & { isLive?: boolean, stormCells?: any[], impactedVillages?: string[] }) => {
+            setRainfallData((prev) => prev ? { ...prev, ...data as any } : data as RainfallIntensityResponse);
+            if (data.isLive !== undefined) {
+                setIsSimulationMode(!data.isLive);
+            }
+            if (data.stormCells) {
+                setStormCells(data.stormCells);
+            }
+            if (data.impactedVillages) {
+                setImpactedVillages(data.impactedVillages);
+            }
+        });
+
+        return () => {
+            socket.off('dashboard:rainfall');
+        };
     }, []);
 
-    const intensityValue = parseFloat(intensity?.current || '0');
-    const strokeDash = (intensityValue / 100) * 502.4;
-
-    if (isLoading) {
-        return (
-            <DashboardLayout>
-                <div className="h-[calc(100vh-80px)] flex items-center justify-center">
-                    <Loader2 className="w-10 h-10 text-indigo-500 animate-spin" />
-                </div>
-            </DashboardLayout>
-        );
-    }
-
-    const chartData = trend.map(d => ({
-        time: new Date(d.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        intensity: parseFloat(d.rainfall),
-        warning: 40,
-        critical: 60
-    }));
+    const handleToggleSimulation = async () => {
+        try {
+            const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/dashboard/simulation/toggle`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ enabled: !isSimulationMode })
+            });
+            const result = await response.json();
+            setIsSimulationMode(result.isSimulationMode);
+        } catch (err) {
+            console.error("Failed to toggle simulation mode", err);
+        }
+    };
 
     return (
         <DashboardLayout>
-            <Header
-                title="Rainfall Monitoring - Tehri District"
-                subtitle="Real-time precipitation data and predictive analytics"
-                showNotifications={false}
-            />
-
-            <div className="p-8 space-y-6">
-                {/* Top Metrics */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <MetricCard
-                        title="Current Intensity"
-                        value={intensity?.current || 0}
-                        unit="mm/hr"
-                        icon={<CloudRain className="w-5 h-5" />}
-                        subtitle={intensity?.increase || 'Stable'}
-                        color="blue"
+            <div className="relative h-[calc(100vh-64px)] w-full overflow-hidden bg-[#050510]">
+                {/* FULL SCREEN RADAR BACKGROUND */}
+                <div className="absolute inset-0 z-0">
+                    <RadarMap
+                        stormCells={stormCells}
+                        isRadarActive={isRadarActive}
                     />
 
-                    <MetricCard
-                        title="Average Rainfall"
-                        value={15}
-                        unit="mm"
-                        icon={<TrendingUp className="w-5 h-5" />}
-                        subtitle="24h Rolling Average"
-                        color="cyan"
-                    />
-
-                    <MetricCard
-                        title="Predicted Accumulation"
-                        value={85}
-                        unit="mm"
-                        icon={<AlertTriangle className="w-5 h-5" />}
-                        badge={{
-                            text: intensity?.anomaly ? 'CRITICAL' : 'INFO',
-                            variant: intensity?.anomaly ? 'critical' : 'info'
-                        }}
-                        subtitle="6h Predictive Window"
-                        color="red"
-                    />
+                    {!isRadarActive && (
+                        <div className="absolute inset-0 bg-[#050510]/60 backdrop-blur-sm z-10 flex items-center justify-center">
+                            <div className="text-center animate-in fade-in zoom-in duration-700">
+                                <div className="bg-blue-500/10 p-10 rounded-full mb-6 border border-blue-500/20 shadow-[0_0_50px_rgba(59,130,246,0.2)] backdrop-blur-xl">
+                                    <MapIcon className="w-20 h-20 text-blue-400/80" />
+                                </div>
+                                <h3 className="text-3xl font-bold text-white mb-3 tracking-tighter">METEOROLOGICAL RADAR</h3>
+                                <p className="text-blue-300/60 text-sm font-medium tracking-wide uppercase">Initialize topographical scan to begin monitoring</p>
+                                <Button
+                                    onClick={() => setIsRadarActive(true)}
+                                    className="mt-8 bg-blue-600 hover:bg-blue-500 text-white px-10 rounded-full font-bold tracking-widest text-xs h-12 shadow-[0_0_20px_rgba(59,130,246,0.4)]"
+                                >
+                                    INITIALIZE SCAN
+                                </Button>
+                            </div>
+                        </div>
+                    )}
                 </div>
 
-                {/* Charts Row */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    {/* Intensity vs. Thresholds */}
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Intensity vs. Thresholds</CardTitle>
-                            <p className="text-sm text-foreground/40 mt-1 uppercase tracking-widest text-[10px] font-bold">Real-time sensor telemetry cycle</p>
-                            <div className="flex gap-4 mt-4">
-                                <div className="flex items-center gap-2">
-                                    <div className="w-2.5 h-2.5 bg-indigo-500 rounded-full shadow-[0_0_8px_rgba(99,102,241,0.4)]"></div>
-                                    <span className="text-[10px] font-bold text-foreground/60 uppercase">Actual</span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <div className="w-2.5 h-2.5 bg-amber-500 rounded-full shadow-[0_0_8px_rgba(251,191,36,0.4)]"></div>
-                                    <span className="text-[10px] font-bold text-foreground/60 uppercase">Warning</span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <div className="w-2.5 h-2.5 bg-rose-500 rounded-full shadow-[0_0_8px_rgba(244,63,94,0.4)]"></div>
-                                    <span className="text-[10px] font-bold text-foreground/60 uppercase">Critical</span>
-                                </div>
-                            </div>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="h-[250px] w-full mt-4">
-                                <ResponsiveContainer width="100%" height="100%">
-                                    <LineChart data={chartData}>
-                                        <CartesianGrid strokeDasharray="3 3" stroke="#1e2145" vertical={false} />
-                                        <XAxis dataKey="time" stroke="#475569" axisLine={false} tickLine={false} style={{ fontSize: '10px' }} />
-                                        <YAxis stroke="#475569" axisLine={false} tickLine={false} style={{ fontSize: '10px' }} />
-                                        <Tooltip
-                                            contentStyle={{
-                                                backgroundColor: 'rgba(8, 10, 26, 0.9)',
-                                                border: '1px solid rgba(139, 92, 246, 0.2)',
-                                                borderRadius: '8px',
-                                                color: '#f8fafc',
-                                                backdropFilter: 'blur(8px)'
-                                            }}
-                                        />
-                                        <Line type="monotone" dataKey="intensity" stroke="#8b5cf6" strokeWidth={3} dot={{ fill: '#8b5cf6', r: 4, strokeWidth: 0 }} />
-                                        <Line type="monotone" dataKey="warning" stroke="#fbbf24" strokeWidth={2} strokeDasharray="5 5" dot={false} />
-                                        <Line type="monotone" dataKey="critical" stroke="#f43f5e" strokeWidth={2} strokeDasharray="5 5" dot={false} />
-                                    </LineChart>
-                                </ResponsiveContainer>
-                            </div>
-                        </CardContent>
-                    </Card>
+                {/* FLOATING HEADER HUD */}
+                <div className="absolute top-6 left-6 right-6 z-30 flex justify-between items-start pointer-events-none">
+                    <div className="bg-black/40 backdrop-blur-xl border border-white/10 p-6 rounded-2xl pointer-events-auto shadow-2xl">
+                        <h1 className="text-2xl font-black text-white tracking-tighter flex items-center gap-3">
+                            <CloudRain className="w-8 h-8 text-blue-400" />
+                            PRECIPITATION COMMAND
+                        </h1>
+                        <p className="text-[10px] text-blue-300/60 font-bold uppercase tracking-[0.2em] mt-1 ml-11">
+                            {isSimulationMode ? 'HISTORICAL DATA RECONSTRUCTION' : 'LIVE SATELLITE TELEMETRY [GMA-NORTH]'}
+                        </p>
+                    </div>
 
-                    {/* Cumulative Rainfall */}
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Threshold Integrity</CardTitle>
-                            <p className="text-sm text-foreground/40 mt-1">
-                                <Badge variant={intensity?.anomaly ? 'critical' : 'success'} size="sm">
-                                    {intensity?.status || 'Searching...'}
-                                </Badge>
-                            </p>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="flex items-center justify-center h-[250px]">
-                                <div className="relative w-48 h-48">
-                                    <svg className="transform -rotate-90 w-48 h-48">
-                                        <circle
-                                            cx="96"
-                                            cy="96"
-                                            r="80"
-                                            stroke="#1e2145"
-                                            strokeWidth="12"
-                                            fill="none"
-                                        />
-                                        <circle
-                                            cx="96"
-                                            cy="96"
-                                            r="80"
-                                            stroke="#8b5cf6"
-                                            strokeWidth="12"
-                                            fill="none"
-                                            strokeDasharray={`${strokeDash} 502.4`}
-                                            strokeLinecap="round"
-                                            className="drop-shadow-[0_0_8px_rgba(139,92,246,0.6)]"
-                                        />
-                                    </svg>
-                                    <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                        <span className="text-4xl font-bold text-foreground tabular-nums">{intensity?.current || 0}</span>
-                                        <span className="text-[10px] font-bold text-foreground/40 uppercase tracking-widest">mm/hr</span>
-                                        <span className="text-[10px] text-indigo-400 font-bold mt-1">Live Intensity</span>
-                                    </div>
+                    <div className="flex gap-3 pointer-events-auto">
+                        <div className="bg-black/40 backdrop-blur-xl border border-white/10 px-6 py-4 rounded-2xl flex items-center gap-6 shadow-2xl">
+                            <div className="flex flex-col">
+                                <span className="text-[9px] text-gray-500 font-bold uppercase tracking-widest mb-1">Status</span>
+                                <div className="flex items-center gap-2">
+                                    <div className={`w-2 h-2 rounded-full ${isSimulationMode ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500 shadow-[0_0_8px_#10b981]'}`} />
+                                    <span className={`text-xs font-black tracking-widest ${isSimulationMode ? 'text-amber-500' : 'text-emerald-500'}`}>
+                                        {isSimulationMode ? 'SIMULATING' : 'OPERATIONAL'}
+                                    </span>
                                 </div>
                             </div>
-                        </CardContent>
-                    </Card>
+                            <div className="w-px h-8 bg-white/10" />
+                            <div className="flex flex-col">
+                                <span className="text-[9px] text-gray-500 font-bold uppercase tracking-widest mb-1">Intensity</span>
+                                <span className="text-xl font-black text-white font-mono">
+                                    {rainfallData?.current || '0.0'} <span className="text-[10px] text-gray-400">mm/h</span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
-                {/* Regional Stats */}
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Regional Sensor Aggregation</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {/* Sensor Grid */}
-                            <div className="grid grid-cols-2 gap-3">
-                                {intensity?.sensors?.map((sensor, idx) => (
-                                    <div key={idx} className="bg-navy-900/50 p-3 rounded-lg border border-navy-700/50 flex flex-col justify-between relative overflow-hidden group hover:border-indigo-500/30 transition-colors">
-                                        <div className="absolute top-0 right-0 p-1 opacity-50 group-hover:opacity-100">
-                                            <Activity className="w-3 h-3 text-indigo-400" />
-                                        </div>
-                                        <div>
-                                            <div className="flex justify-between items-start mb-1">
-                                                <span className="text-[10px] text-foreground/40 font-mono">{sensor.id}</span>
-                                                <Badge variant={sensor.status === 'Critical' ? 'critical' : sensor.status === 'Warning' ? 'warning' : 'success'} className="text-[10px] px-1 h-4">
-                                                    {sensor.status}
-                                                </Badge>
+                {/* LEFT CONTROL HUD */}
+                <div className="absolute left-6 bottom-8 z-30 flex flex-col gap-4">
+                    <div className="bg-black/40 backdrop-blur-xl border border-white/10 p-2 rounded-2xl flex flex-col gap-2 shadow-2xl">
+                        <Button variant="ghost" className="w-12 h-12 hover:bg-white/10 text-white rounded-xl text-xl font-light p-0">+</Button>
+                        <Button variant="ghost" className="w-12 h-12 hover:bg-white/10 text-white rounded-xl text-xl font-light p-0">-</Button>
+                    </div>
+
+                    <div className="bg-black/40 backdrop-blur-xl border border-white/10 p-4 rounded-2xl shadow-2xl space-y-4">
+                        <Button
+                            onClick={handleToggleSimulation}
+                            className={`w-full h-12 rounded-xl px-6 font-black transition-all duration-300 text-[10px] tracking-widest ${isSimulationMode ? 'bg-amber-500 text-black hover:bg-amber-400' : 'bg-white/5 text-gray-400 border border-white/10 hover:text-white'}`}
+                        >
+                            {isSimulationMode ? 'DISABLE SIMULATION' : 'START SIMULATION'}
+                        </Button>
+                        <Button
+                            onClick={() => setIsRadarActive(!isRadarActive)}
+                            className={`w-full h-12 rounded-xl px-6 font-black transition-all duration-300 text-[10px] tracking-widest ${isRadarActive ? 'bg-emerald-600 text-white shadow-[0_0_20px_rgba(16,185,129,0.3)]' : 'bg-white/5 text-gray-400 border border-white/10 hover:text-white'}`}
+                        >
+                            {isRadarActive ? 'DEACTIVATE RADAR' : 'ACTIVATE RADAR'}
+                        </Button>
+                    </div>
+                </div>
+
+                {/* RIGHT IMPACT HUD */}
+                <div className="absolute right-6 bottom-8 z-30 w-72 flex flex-col gap-6">
+                    {/* Village Threat HUD */}
+                    {isRadarActive && (
+                        <div className="bg-black/60 backdrop-blur-2xl border border-red-500/30 p-6 rounded-3xl shadow-[0_0_40px_rgba(239,68,68,0.1)] animate-in slide-in-from-right duration-500">
+                            <div className="flex items-center justify-between mb-4">
+                                <h3 className="text-xs font-black text-red-400 tracking-[0.2em] uppercase">Impacted Zones</h3>
+                                <div className="px-2 py-0.5 bg-red-500/20 rounded text-[8px] font-bold text-red-400 animate-pulse">LIVE</div>
+                            </div>
+                            <div className="space-y-3">
+                                {impactedVillages.length > 0 ? (
+                                    impactedVillages.map(v => (
+                                        <div key={v} className="group relative flex items-center justify-between bg-white/5 p-3 rounded-xl border border-white/5 hover:border-red-500/30 transition-all">
+                                            <div className="flex flex-col">
+                                                <span className="text-xs font-bold text-white tracking-tight">{v}</span>
+                                                <span className="text-[8px] text-gray-500 font-mono">SETTLEMENT_ID_{Math.floor(Math.random() * 900)}</span>
                                             </div>
-                                            <p className="text-xs font-medium text-foreground/80 truncate">{sensor.location}</p>
+                                            <div className="flex flex-col items-end">
+                                                <span className="text-[10px] text-red-500 font-black">CRITICAL</span>
+                                                <span className="text-[8px] text-white/20 font-mono">EVAQ_REQ</span>
+                                            </div>
                                         </div>
-                                        <div className="mt-2 flex items-baseline gap-1">
-                                            <span className="text-lg font-bold text-foreground">{sensor.value}</span>
-                                            <span className="text-[10px] text-foreground/50">mm/hr</span>
-                                        </div>
-                                        <div className="w-full bg-navy-800 h-1 rounded-full mt-2 overflow-hidden">
-                                            <div
-                                                className={`h-full rounded-full ${sensor.status === 'Critical' ? 'bg-red-500' : sensor.status === 'Warning' ? 'bg-amber-500' : 'bg-emerald-500'}`}
-                                                style={{ width: `${Math.min(100, (parseFloat(sensor.value) / 50) * 100)}%` }}
-                                            ></div>
-                                        </div>
+                                    ))
+                                ) : (
+                                    <div className="text-center py-6 border-2 border-dashed border-white/5 rounded-2xl">
+                                        <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest">No Settlements in Path</p>
                                     </div>
-                                )) || (
-                                        <div className="col-span-2 text-center text-foreground/40 py-8 text-sm">
-                                            Initializing sensor grid...
-                                        </div>
-                                    )}
+                                )}
                             </div>
+                        </div>
+                    )}
 
-                            {/* Live Telemetry Log */}
-                            <div className="bg-black/20 rounded-lg p-4 border border-navy-800/50 font-mono text-xs overflow-hidden relative">
-                                <div className="absolute top-0 left-0 w-full h-8 bg-gradient-to-b from-navy-950 to-transparent pointer-events-none"></div>
-                                <div className="absolute bottom-0 left-0 w-full h-8 bg-gradient-to-t from-navy-950 to-transparent pointer-events-none"></div>
-                                <div className="space-y-2 h-[180px] overflow-y-auto custom-scrollbar">
-                                    <div className="text-emerald-400/80 mb-2">[SYSTEM_ACTIVE] Polling interval: 5000ms</div>
-                                    {intensity?.sensors?.map((s, i) => (
-                                        <div key={i} className="flex gap-2 opacity-70 hover:opacity-100 transition-opacity">
-                                            <span className="text-indigo-400">[{new Date().toLocaleTimeString([], { hour12: false })}]</span>
-                                            <span className="text-foreground/70">RX &lt;&lt; {s.id}</span>
-                                            <span className="text-cyan-400">VAL:{s.value}</span>
-                                            <span className={s.status === 'Active' ? 'text-emerald-500' : 'text-amber-500'}>STS:{s.status.toUpperCase()}</span>
-                                        </div>
-                                    ))}
-                                    <div className="flex gap-2 opacity-50">
-                                        <span className="text-indigo-400">[{new Date(Date.now() - 2000).toLocaleTimeString([], { hour12: false })}]</span>
-                                        <span className="text-foreground/70">SYNC &lt;&lt; MASTER_NODE_01</span>
-                                        <span className="text-emerald-500">OK</span>
+                    {/* Legend HUD */}
+                    <div className="bg-black/40 backdrop-blur-xl border border-white/10 p-6 rounded-3xl shadow-2xl">
+                        <h3 className="text-[10px] font-black text-gray-400 tracking-[0.2em] uppercase mb-4">Radar Legend</h3>
+                        <div className="space-y-4">
+                            {[
+                                { label: 'Extreme', color: 'bg-red-500', range: '> 50 mm/h' },
+                                { label: 'Heavy', color: 'bg-amber-500', range: '20 - 50 mm/h' },
+                                { label: 'Moderate', color: 'bg-blue-500', range: '5 - 20 mm/h' },
+                                { label: 'Light', color: 'bg-cyan-500', range: '< 5 mm/h' }
+                            ].map((item) => (
+                                <div key={item.label} className="flex items-center justify-between group">
+                                    <div className="flex items-center gap-3">
+                                        <div className={`w-3 h-3 rounded-full ${item.color} group-hover:scale-125 transition-transform duration-300 shadow-[0_0_10px_currentColor]`} />
+                                        <span className="text-[10px] font-bold text-gray-300">{item.label}</span>
                                     </div>
+                                    <span className="text-[10px] font-mono text-gray-500">{item.range}</span>
                                 </div>
-                            </div>
+                            ))}
                         </div>
-                    </CardContent>
-                </Card>
+                    </div>
+                </div>
 
-                {/* Hourly Trend (Condensed) */}
-                <Card>
-                    <CardHeader>
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <CardTitle>Historical Precipitation Trend</CardTitle>
-                                <p className="text-sm text-foreground/40 mt-1 uppercase tracking-widest text-[10px] font-bold">Aggregated volumetric sensor data</p>
-                            </div>
-                            <Button variant="secondary" size="sm">
-                                📥 Export RAW
-                            </Button>
-                        </div>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="h-[200px] w-full mt-4">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={chartData}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#1e2145" vertical={false} />
-                                    <XAxis dataKey="time" stroke="#475569" axisLine={false} tickLine={false} style={{ fontSize: '10px' }} />
-                                    <YAxis stroke="#475569" axisLine={false} tickLine={false} style={{ fontSize: '10px' }} />
-                                    <Tooltip
-                                        contentStyle={{
-                                            backgroundColor: 'rgba(8, 10, 26, 0.9)',
-                                            border: '1px solid rgba(139, 92, 246, 0.2)',
-                                            borderRadius: '8px',
-                                            color: '#f8fafc',
-                                            backdropFilter: 'blur(8px)'
-                                        }}
-                                    />
-                                    <Bar dataKey="intensity" fill="#6366f1" radius={[4, 4, 0, 0]} />
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </div>
-                    </CardContent>
-                </Card>
+                {/* RADAR SWEEP LINE (Visual Flair) */}
+                {isRadarActive && (
+                    <div className="absolute top-8 left-8 bg-black/40 backdrop-blur-md border border-emerald-500/30 px-4 py-2 rounded-lg font-mono text-emerald-400 text-[10px] flex items-center gap-3 z-30">
+                        <span className="relative flex h-2 w-2">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                        </span>
+                        SYS_SCAN: S7_RECON // {isSimulationMode ? 'ALPHA' : 'STABLE'}
+                    </div>
+                )}
             </div>
         </DashboardLayout>
     );
 }
-

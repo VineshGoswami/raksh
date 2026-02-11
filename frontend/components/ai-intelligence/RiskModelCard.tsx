@@ -25,7 +25,7 @@ export function RiskModelCard({ model }: RiskModelCardProps) {
     const icon = model.type === 'flood' ? '💧' : '⚠️';
 
     return (
-        <Card className="h-full">
+        <Card className="h-full overflow-hidden relative">
             <CardHeader>
                 <div className="flex items-start justify-between">
                     <div className="flex items-center gap-3">
@@ -50,7 +50,7 @@ export function RiskModelCard({ model }: RiskModelCardProps) {
                 <div className="mb-6">
                     <div className="flex items-baseline gap-2 mb-2">
                         <span className="text-5xl font-bold text-foreground">
-                            {model.probability}
+                            {typeof model.probability === 'number' ? model.probability.toFixed(1) : model.probability}
                         </span>
                         <span className="text-2xl text-foreground/60">%</span>
                         <div className="flex items-center gap-1 ml-2">
@@ -60,7 +60,7 @@ export function RiskModelCard({ model }: RiskModelCardProps) {
                                 <TrendingDown className="w-5 h-5 text-green-500" />
                             )}
                             <span className={`text-sm font-medium ${model.probability > 50 ? 'text-red-500' : 'text-green-500'}`}>
-                                +{Math.abs(model.probability - 50)}%
+                                +{Math.abs(model.probability - 50).toFixed(1)}%
                             </span>
                             <span className="text-xs text-foreground/60">in last 12h</span>
                         </div>
@@ -73,7 +73,7 @@ export function RiskModelCard({ model }: RiskModelCardProps) {
                     <div>
                         <div className="flex justify-between text-sm mb-2">
                             <span className="text-foreground/70">Model Confidence</span>
-                            <span className="font-semibold text-foreground">{model.confidence}%</span>
+                            <span className="font-semibold text-foreground">{model.confidence.toFixed(1)}%</span>
                         </div>
                         <ProgressBar
                             value={model.confidence}
@@ -96,7 +96,7 @@ export function RiskModelCard({ model }: RiskModelCardProps) {
                 </div>
 
                 {/* Description */}
-                <div className="mt-4 pt-4 border-t border-navy-700/50">
+                <div className="mt-4">
                     <p className="text-xs text-foreground/60">
                         {model.description}
                     </p>

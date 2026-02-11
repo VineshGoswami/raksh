@@ -174,7 +174,8 @@ export function InteractiveMap({
         });
 
         // Add tile layer
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        // Switched to Voyager for "normal" colored map as requested
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
             maxZoom: 19,
         }).addTo(map);
@@ -318,27 +319,58 @@ export function InteractiveMap({
         }
     }, [layers?.landslide, showLandslideLayer]);
 
+    // Route Markers Ref
+    const routeMarkersRef = useRef<any[]>([]);
+
     // Update evacuation route
     useEffect(() => {
         if (!mapRef.current || !L) return;
 
-        // Remove existing route
+        // Cleanup previous route and markers
         if (routeLayerRef.current) {
             mapRef.current.removeLayer(routeLayerRef.current);
         }
+        routeMarkersRef.current.forEach(marker => mapRef.current.removeLayer(marker));
+        routeMarkersRef.current = [];
 
         if (evacuationRoute && evacuationRoute.length > 0) {
+            // solid blue line (Google Maps style)
             const route = L.polyline(evacuationRoute, {
-                color: '#6366f1', // Indigo
-                weight: 4,
-                opacity: 0.8,
-                dashArray: '10, 10',
+                color: '#4285F4', // Google Blue
+                weight: 6,
+                opacity: 0.9,
+                lineJoin: 'round',
+                lineCap: 'round'
             }).addTo(mapRef.current);
 
             routeLayerRef.current = route;
 
+            // Add Start/End Markers
+            const startPoint = evacuationRoute[0];
+            const endPoint = evacuationRoute[evacuationRoute.length - 1];
+
+            const startMarker = L.circleMarker(startPoint, {
+                radius: 6,
+                fillColor: '#ffffff',
+                color: '#4285F4',
+                weight: 3,
+                opacity: 1,
+                fillOpacity: 1
+            }).addTo(mapRef.current);
+
+            const endMarker = L.circleMarker(endPoint, {
+                radius: 6,
+                fillColor: '#ef4444', // Red
+                color: '#ffffff',
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 1
+            }).addTo(mapRef.current);
+
+            routeMarkersRef.current.push(startMarker, endMarker);
+
             // Fit map to route bounds
-            mapRef.current.fitBounds(route.getBounds(), { padding: [50, 50] });
+            mapRef.current.fitBounds(route.getBounds(), { padding: [100, 100] });
         }
     }, [evacuationRoute]);
 
