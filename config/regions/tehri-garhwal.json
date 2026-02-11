@@ -1,0 +1,74 @@
+{
+    "region_code": "tehri-garhwal",
+    "region_name": "Tehri Garhwal District",
+    "state": "Uttarakhand",
+    "coordinates": {
+        "center": [
+            30.3753,
+            78.4804
+        ],
+        "bounds": {
+            "north": 30.8,
+            "south": 29.9,
+            "east": 79.0,
+            "west": 77.9
+        }
+    },
+    "alert_thresholds": {
+        "rainfall_critical_mmhr": 50,
+        "rainfall_warning_mmhr": 30,
+        "flood_risk_critical": 0.7,
+        "flood_risk_warning": 0.5,
+        "landslide_risk_critical": 0.8,
+        "landslide_risk_warning": 0.6
+    },
+    "monitoring_zones": [
+        "Chamba Block",
+        "New Tehri Zone",
+        "Ganges Tributary Point B",
+        "Tehri Dam Area",
+        "Bhilangana Valley"
+    ],
+    "resource_centers": [
+        {
+            "name": "NDRF Base Camp",
+            "type": "emergency_response",
+            "coordinates": [
+                30.3753,
+                78.4804
+            ]
+        },
+        {
+            "name": "District Hospital",
+            "type": "medical",
+            "coordinates": [
+                30.3890,
+                78.4350
+            ]
+        },
+        {
+            "name": "Equipment Depot",
+            "type": "equipment",
+            "coordinates": [
+                30.3333,
+                78.5167
+            ]
+        }
+    ],
+    "critical_infrastructure": [
+        {
+            "name": "Tehri Dam",
+            "type": "dam",
+            "coordinates": [
+                30.3753,
+                78.4804
+            ],
+            "capacity": "260m height"
+        },
+        {
+            "name": "NH-94 Highway",
+            "type": "road",
+            "importance": "critical"
+        }
+    ]
+}

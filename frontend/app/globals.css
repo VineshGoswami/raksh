@@ -1,0 +1,81 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+@import "tailwindcss";
+
+:root {
+  /* Ultra-Dark Command Center Palette */
+  --navy-950: #02040a;
+  --navy-900: #080a1a;
+  --navy-800: #12142d;
+  --navy-700: #1e2145;
+  --navy-600: #2b2f63;
+
+  /* Cyber-Purple Accents */
+  --purple-600: #7c3aed;
+  --purple-500: #8b5cf6;
+  --purple-400: #a78bfa;
+  --indigo-500: #6366f1;
+  --indigo-600: #4f46e5;
+  --violet-500: #a855f7;
+
+  /* High-Impact Semantics */
+  --critical: #f43f5e;
+  /* Rose/Magenta */
+  --warning: #fbbf24;
+  /* Amber */
+  --info: #818cf8;
+  /* Soft Indigo */
+  --success: #34d399;
+  /* Emerald */
+
+  /* Surface System */
+  --background: #04050d;
+  --foreground: #f1f5f9;
+  --card-bg: rgba(18, 20, 45, 0.7);
+  --card-border: rgba(139, 92, 246, 0.15);
+  --glass-bg: rgba(8, 10, 26, 0.8);
+  --selection-glow: rgba(124, 58, 237, 0.2);
+}
+
+
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--navy-800);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--navy-600);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--blue-500);
+}
+
+/* Leaflet map dark theme */
+.leaflet-container {
+  background: var(--navy-900);
+}
+
+.leaflet-popup-content-wrapper {
+  background: var(--card-bg);
+  color: var(--foreground);
+  border: 1px solid var(--card-border);
+}
+
+.leaflet-popup-tip {
+  background: var(--card-bg);
+}

@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+dist/
+build/
+.next/
+out/
+.env
+*.log
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+env/
+.env/
+
+# IDEs
+.vscode/
+.idea/
+
+# Large assets
+Tehri Garhwal.zip
+*.zip
+*.7z
+*.rar
+*.iso
+*.mp4
+*.exe
