@@ -1,0 +1,8 @@
+station_id,station_name,state,district,latitude,longitude,elevation_m,station_type,operational_since,status
+IMD_UK_001,Tehri,Uttarakhand,Tehri Garhwal,30.3753,78.4804,770.0,automatic,2005-01-01,active
+IMD_UK_002,Rishikesh,Uttarakhand,Dehradun,30.0869,78.2676,340.0,automatic,2000-01-01,active
+IMD_UK_003,Dehradun,Uttarakhand,Dehradun,30.3165,78.0322,640.0,manual,1980-01-01,active
+IMD_UK_004,Haridwar,Uttarakhand,Haridwar,29.9457,78.1642,314.0,automatic,2003-01-01,active
+IMD_UK_005,Uttarkashi,Uttarakhand,Uttarkashi,30.7268,78.4354,1158.0,automatic,2008-01-01,active
+IMD_UK_006,Nainital,Uttarakhand,Nainital,29.3803,79.4636,2084.0,manual,1975-01-01,active
+IMD_UK_007,Mukteshwar,Uttarakhand,Nainital,29.4714,79.6473,2286.0,automatic,1995-01-01,active

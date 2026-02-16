@@ -119,6 +119,25 @@ export default function AIIntelligencePage() {
             <Header title="Disaster AI Intelligence Panel" />
 
             <main className="p-6 space-y-6 bg-[#0a0a1a] min-h-screen">
+                {/* Advanced Modules Link */}
+                <div className="bg-gradient-to-r from-blue-600/20 to-purple-600/20 border border-blue-500/30 rounded-2xl p-4">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <h3 className="text-lg font-bold text-white mb-1">Advanced Analytics Modules</h3>
+                            <p className="text-sm text-slate-400">
+                                River morphology, trust index, ensemble predictions & system health
+                            </p>
+                        </div>
+                        <a
+                            href="/ai-intelligence-advanced"
+                            className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold transition-colors flex items-center gap-2"
+                        >
+                            <Brain className="w-5 h-5" />
+                            View Advanced Modules
+                        </a>
+                    </div>
+                </div>
+
                 <SystemStats
                     satellites={{ online: 4, total: 6 }}
                     sensors={{ active: health?.sensors.active || 0, total: 100 }}

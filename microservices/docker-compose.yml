@@ -1,0 +1,263 @@
+version: '3.8'
+
+services:
+  # Infrastructure Services
+  redis:
+    image: redis:7-alpine
+    container_name: raksh-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - raksh-network
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: raksh-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - raksh-network
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: raksh-kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - raksh-network
+
+  timescaledb:
+    image: timescale/timescaledb:latest-pg15
+    container_name: raksh-timescaledb
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_DB: rakshdhara_timeseries
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${TIMESCALE_PASSWORD:-postgres123}
+    volumes:
+      - timescale-data:/var/lib/postgresql/data
+      - ./database/timescale-schema.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - raksh-network
+
+  # Microservices
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    container_name: raksh-api-gateway
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-your-super-secret-jwt-key-change-in-production}
+      JWT_EXPIRY: 15m
+      REFRESH_TOKEN_EXPIRY: 7d
+      RATE_LIMIT_WINDOW: 60000
+      RATE_LIMIT_MAX_REQUESTS: 100
+      PREDICTION_SERVICE_URL: http://prediction-service:5001
+      GEOSPATIAL_SERVICE_URL: http://geospatial-service:5002
+      ALERT_ENGINE_URL: http://alert-engine:5003
+      DATA_INGESTION_URL: http://data-ingestion:5004
+      BROADCAST_SERVICE_URL: http://broadcast-service:5005
+    depends_on:
+      - redis
+    volumes:
+      - ./api-gateway:/app
+      - /app/node_modules
+    command: npm run dev
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - raksh-network
+
+  prediction-service:
+    build:
+      context: ./prediction-service
+      dockerfile: Dockerfile
+    container_name: raksh-prediction-service
+    ports:
+      - "5001:5001"
+    environment:
+      PYTHONUNBUFFERED: 1
+      PORT: 5001
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD:-postgres123}@host.docker.internal:5432/rakshdhara
+      CACHE_TTL: 300
+      MODEL_VERSION: v1
+    depends_on:
+      - redis
+    volumes:
+      - ./prediction-service:/app
+      - ../ai_service/models:/app/models
+    command: uvicorn main:app --host 0.0.0.0 --port 5001 --reload
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - raksh-network
+
+  geospatial-service:
+    build:
+      context: ./geospatial-service
+      dockerfile: Dockerfile
+    container_name: raksh-geospatial-service
+    ports:
+      - "5002:5002"
+    environment:
+      NODE_ENV: development
+      PORT: 5002
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD:-postgres123}@host.docker.internal:5432/rakshdhara
+      CACHE_TTL: 600
+    depends_on:
+      - redis
+    volumes:
+      - ./geospatial-service:/app
+      - /app/node_modules
+    command: npm run dev
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - raksh-network
+
+  alert-engine:
+    build:
+      context: ./alert-engine
+      dockerfile: Dockerfile
+    container_name: raksh-alert-engine
+    ports:
+      - "5003:5003"
+    environment:
+      NODE_ENV: development
+      PORT: 5003
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD:-postgres123}@host.docker.internal:5432/rakshdhara
+      KAFKA_BROKERS: kafka:29092
+      KAFKA_CLIENT_ID: alert-engine
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_PHONE_NUMBER: ${TWILIO_PHONE_NUMBER:-}
+      WHATSAPP_API_URL: ${WHATSAPP_API_URL:-}
+      WHATSAPP_API_KEY: ${WHATSAPP_API_KEY:-}
+    depends_on:
+      - kafka
+    volumes:
+      - ./alert-engine:/app
+      - /app/node_modules
+    command: npm run dev
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5003/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - raksh-network
+
+  data-ingestion:
+    build:
+      context: ./data-ingestion
+      dockerfile: Dockerfile
+    container_name: raksh-data-ingestion
+    ports:
+      - "5004:5004"
+    environment:
+      NODE_ENV: development
+      PORT: 5004
+      TIMESCALE_URL: postgresql://postgres:${TIMESCALE_PASSWORD:-postgres123}@timescaledb:5432/rakshdhara_timeseries
+      POSTGRES_URL: postgresql://postgres:${DB_PASSWORD:-postgres123}@host.docker.internal:5432/rakshdhara
+      KAFKA_BROKERS: kafka:29092
+      KAFKA_CLIENT_ID: data-ingestion
+      BATCH_SIZE: 1000
+      BATCH_INTERVAL: 5000
+    depends_on:
+      - kafka
+      - timescaledb
+    volumes:
+      - ./data-ingestion:/app
+      - /app/node_modules
+    command: npm run dev
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5004/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - raksh-network
+
+  broadcast-service:
+    build:
+      context: ./broadcast-service
+      dockerfile: Dockerfile
+    container_name: raksh-broadcast-service
+    ports:
+      - "5005:5005"
+    environment:
+      NODE_ENV: development
+      PORT: 5005
+      REDIS_URL: redis://redis:6379
+      KAFKA_BROKERS: kafka:29092
+      KAFKA_CLIENT_ID: broadcast-service
+      KAFKA_GROUP_ID: broadcast-consumers
+      CORS_ORIGIN: http://localhost:3001
+    depends_on:
+      - kafka
+      - redis
+    volumes:
+      - ./broadcast-service:/app
+      - /app/node_modules
+    command: npm run dev
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5005/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - raksh-network
+
+volumes:
+  redis-data:
+  timescale-data:
+
+networks:
+  raksh-network:
+    driver: bridge
