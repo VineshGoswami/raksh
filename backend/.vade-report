@@ -1,0 +1,68 @@
+# Vercel Speed Insights Implementation
+
+## Summary
+Successfully implemented Vercel Speed Insights for the RakshaDhara project. Since Speed Insights is a client-side performance monitoring tool, it was installed and configured in the **frontend** directory (Next.js application) rather than the backend API server.
+
+## What was implemented
+
+### 1. Package Installation
+- Installed `@vercel/speed-insights` version 2.0.0 in the frontend directory
+- Updated `frontend/package.json` with the new dependency
+- Updated `frontend/package-lock.json` with resolved dependencies
+
+### 2. Speed Insights Configuration
+- Added Speed Insights to the Next.js App Router root layout (`frontend/app/layout.tsx`)
+- Imported `SpeedInsights` component from `@vercel/speed-insights/next`
+- Added `<SpeedInsights />` component at the end of the body tag, following official Vercel documentation
+
+## Files Modified
+
+1. **frontend/app/layout.tsx**
+   - Added import: `import { SpeedInsights } from '@vercel/speed-insights/next';`
+   - Added component: `<SpeedInsights />` in the body before closing tag
+
+2. **frontend/package.json**
+   - Added dependency: `"@vercel/speed-insights": "^2.0.0"`
+
+3. **frontend/package-lock.json**
+   - Updated with resolved dependencies for @vercel/speed-insights
+
+## Implementation Details
+
+Following the official Vercel documentation (fetched from https://vercel.com/docs/speed-insights/quickstart), the implementation uses the framework-specific Next.js integration:
+
+- **Framework**: Next.js App Router (v16.1.6)
+- **Implementation Pattern**: Added `<SpeedInsights />` component to root layout
+- **Placement**: Component placed at end of body tag for optimal performance tracking
+- **Integration**: Uses `@vercel/speed-insights/next` for automatic Next.js optimizations
+
+## Why Frontend and not Backend?
+
+Vercel Speed Insights is a **client-side performance monitoring tool** that measures:
+- Core Web Vitals (LCP, FID, CLS)
+- Time to First Byte (TTFB)
+- First Contentful Paint (FCP)
+- Real user monitoring (RUM)
+
+Since the backend directory contains only a Node.js/Express API server with no HTML rendering or client-side code, Speed Insights was correctly installed in the frontend Next.js application where it can monitor actual user experience and page performance.
+
+## Testing & Verification
+
+✅ Build successful: `npm run build` completed without errors
+✅ Linter checked: No new errors introduced by Speed Insights
+✅ Package installed: Dependencies resolved correctly
+✅ Lock file updated: package-lock.json reflects new dependencies
+
+## Next Steps
+
+To activate Speed Insights:
+1. Deploy the application to Vercel
+2. Enable Speed Insights in the Vercel project dashboard
+3. Data will begin appearing after a few days of visitor traffic
+
+## Technical Notes
+
+- Speed Insights automatically injects tracking scripts when deployed on Vercel
+- No additional configuration or environment variables required
+- The component is lightweight and doesn't impact page performance
+- Follows Next.js best practices by placing in root layout for global coverage
